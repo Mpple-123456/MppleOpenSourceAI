@@ -143,7 +143,10 @@ def main() -> None:
             run_git(["clone", wiki_url, str(temp_repo)], cwd=Path.cwd(), token=wiki_token)
         except subprocess.CalledProcessError as exc:
             raise SystemExit(
-                "无法克隆 Wiki。请确认仓库已启用 Wikis，且 Token 具备写入权限。\n"
+                "无法克隆 Wiki。请依次确认：\n"
+                "1. 仓库已启用 Wikis；\n"
+                "2. 已打开 Wiki 页面并创建第一个页面（未创建时 .wiki.git 可能不存在）；\n"
+                "3. WIKI_TOKEN 具备 repo 或 Contents:write 权限。\n"
                 f"{exc.stderr.strip()}"
             ) from exc
         (temp_repo / "Issues").mkdir(parents=True, exist_ok=True)
