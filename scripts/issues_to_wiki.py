@@ -111,7 +111,8 @@ def run_git(args: list[str], cwd: Path, token: str, check: bool = True) -> subpr
 def main() -> None:
     parser = argparse.ArgumentParser(description="将 GitHub Issues 同步到 Wiki")
     parser.add_argument("--repo", default=os.environ.get("GITHUB_REPOSITORY", ""))
-    parser.add_argument("--token", default=os.environ.get("WIKI_TOKEN") or os.environ.get("GITHUB_TOKEN", ""))
+    parser.add_argument("--token", default=os.environ.get("GITHUB_TOKEN", ""), help="GitHub API token")
+    parser.add_argument("--wiki-token", default="", help="Wiki 推送 token；默认使用 WIKI_TOKEN 或 --token")
     parser.add_argument("--state", default="all", choices=["open", "closed", "all"])
     parser.add_argument("--limit", type=int, default=100)
     parser.add_argument("--wiki-dir", default="", help="本地 Wiki 仓库路径；默认使用临时目录")
@@ -119,8 +120,9 @@ def main() -> None:
     args = parser.parse_args()
 
     if not args.repo or not args.token:
-        raise SystemExit("需要 GITHUB_REPOSITORY 和 GITHUB_TOKEN/WIKI_TOKEN；或使用 --repo/--token 参数。")
+        raise SystemExit("需要 GITHUB_REPOSITORY 和 GITHUB_TOKEN；或使用 --repo/--token 参数。")
 
+    wiki_token = args.wiki_token or os.environ.get("WIKI_TOKEN", "") or args.token
     issues = fetch_issues(args.repo, args.token, args.state, args.limit)
     print(f"获取到 {len(issues)} 条 Issue")
 
@@ -136,7 +138,7 @@ def main() -> None:
             shutil.rmtree(temp_repo)
         wiki_url = f"https://github.com/{args.repo}.wiki.git"
         try:
-            run_git(["clone", wiki_url, str(temp_repo)], cwd=Path.cwd(), token=args.token)
+            run_git(["clone", wiki_url, str(temp_repo)], cwd=Path.cwd(), token=wiki_token)
         except subprocess.CalledProcessError as exc:
             raise SystemExit(
                 "无法克隆 Wiki。请确认仓库已启用 Wikis，且 Token 具备写入权限。\n"
@@ -168,7 +170,7 @@ def main() -> None:
     run_git(["commit", "-m", f"Sync issues to wiki ({stamp})"], cwd=temp_repo, token="")
     branch = run_git(["symbolic-ref", "--short", "HEAD"], cwd=temp_repo, token="").stdout.strip() or "master"
     try:
-        run_git(["push", "origin", f"HEAD:{branch}"], cwd=temp_repo, token=args.token)
+        run_git(["push", "origin", f"HEAD:{branch}"], cwd=temp_repo, token=wiki_token)
     except subprocess.CalledProcessError as exc:
         raise SystemExit(
             "推送 Wiki 失败。默认 GITHUB_TOKEN 通常不能写入 Wiki，请添加仓库 Secret WIKI_TOKEN。\n"

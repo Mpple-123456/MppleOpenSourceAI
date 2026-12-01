@@ -35,4 +35,8 @@ jobs:
           WIKI_TOKEN: ${{ secrets.WIKI_TOKEN }}
           GITHUB_REPOSITORY: ${{ github.repository }}
         run: |
-          python scripts/issues_to_wiki.py --state all --limit 200
+          python scripts/issues_to_wiki.py \
+            --state all \
+            --limit 200 \
+            --token "$GITHUB_TOKEN" \
+            --wiki-token "$WIKI_TOKEN"
