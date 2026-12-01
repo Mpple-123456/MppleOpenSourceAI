@@ -409,6 +409,39 @@ python -m unittest discover -s tests -v
 
 ---
 
+## Issues 自动同步到 Wiki
+
+仓库提供 GitHub Actions 工作流，可将 Issues 自动同步到 Wiki：
+
+- 触发时机：Issue 创建、编辑、关闭、重开、添加/移除标签，以及手动触发
+- Wiki 页面：每条 Issue 生成一个页面，并生成 `Issues.md` 索引
+- 同步位置：`Issues/00001-title.md`、`Issues/00002-title.md` ...
+
+首次使用需要：
+
+1. 在 GitHub 仓库 `Settings → General → Features` 中启用 Wikis。
+2. 确认 Actions 具有 `contents: write` 权限。
+3. 如果默认 `GITHUB_TOKEN` 无法推送 Wiki，创建 Personal Access Token，并添加仓库 Secret `WIKI_TOKEN`。
+
+工作流文件：
+
+```text
+.github/workflows/issues-to-wiki.yml
+```
+
+本地预览（不推送）：
+
+```bash
+python scripts/issues_to_wiki.py \
+  --repo Mpple-123456/MppleOpenSourceAI \
+  --token "$GITHUB_TOKEN" \
+  --dry-run
+```
+
+页面会生成到 `wiki-preview/`。
+
+---
+
 ## 合规说明
 
 - 项目代码采用 [MIT License](LICENSE)。

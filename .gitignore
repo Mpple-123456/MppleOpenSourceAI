@@ -31,6 +31,8 @@ data/tokenizer/
 *.log
 .DS_Store
 .workbuddy/
+wiki-preview/
+.wiki-sync-tmp/
 
 # Editor / OS
 .vscode/
