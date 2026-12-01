@@ -135,7 +135,13 @@ def main() -> None:
         if temp_repo.exists():
             shutil.rmtree(temp_repo)
         wiki_url = f"https://github.com/{args.repo}.wiki.git"
-        run_git(["clone", wiki_url, str(temp_repo)], cwd=Path.cwd(), token=args.token)
+        try:
+            run_git(["clone", wiki_url, str(temp_repo)], cwd=Path.cwd(), token=args.token)
+        except subprocess.CalledProcessError as exc:
+            raise SystemExit(
+                "无法克隆 Wiki。请确认仓库已启用 Wikis，且 Token 具备写入权限。\n"
+                f"{exc.stderr.strip()}"
+            ) from exc
         (temp_repo / "Issues").mkdir(parents=True, exist_ok=True)
 
     issues_dir = temp_repo / "Issues"
@@ -160,7 +166,14 @@ def main() -> None:
         return
     stamp = dt.datetime.now(dt.timezone.utc).strftime("%Y-%m-%d %H:%M:%S UTC")
     run_git(["commit", "-m", f"Sync issues to wiki ({stamp})"], cwd=temp_repo, token="")
-    run_git(["push", "origin", "HEAD:master"], cwd=temp_repo, token=args.token)
+    branch = run_git(["symbolic-ref", "--short", "HEAD"], cwd=temp_repo, token="").stdout.strip() or "master"
+    try:
+        run_git(["push", "origin", f"HEAD:{branch}"], cwd=temp_repo, token=args.token)
+    except subprocess.CalledProcessError as exc:
+        raise SystemExit(
+            "推送 Wiki 失败。默认 GITHUB_TOKEN 通常不能写入 Wiki，请添加仓库 Secret WIKI_TOKEN。\n"
+            f"{exc.stderr.strip()}"
+        ) from exc
     print("Wiki 同步完成。")
 
 

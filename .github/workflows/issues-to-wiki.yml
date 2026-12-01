@@ -14,12 +14,20 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v6
 
       - name: Setup Python
-        uses: actions/setup-python@v5
+        uses: actions/setup-python@v6
         with:
           python-version: "3.11"
+
+      - name: Check wiki token
+        env:
+          WIKI_TOKEN: ${{ secrets.WIKI_TOKEN }}
+        run: |
+          if [ -z "$WIKI_TOKEN" ]; then
+            echo "::warning::WIKI_TOKEN 未设置，将尝试使用 GITHUB_TOKEN；如果推送 Wiki 失败，请添加 WIKI_TOKEN Secret。"
+          fi
 
       - name: Sync issues to wiki
         env:
