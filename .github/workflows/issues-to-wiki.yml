@@ -2,7 +2,7 @@ name: Sync Issues to Wiki
 
 on:
   issues:
-    types: [opened, edited, reopened, closed, labeled, unlabeled]
+    types: [opened, edited, reopened, closed, deleted, labeled, unlabeled]
   workflow_dispatch:
 
 permissions:

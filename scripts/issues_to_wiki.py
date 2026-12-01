@@ -36,6 +36,13 @@ def api_get(path: str, token: str) -> list[dict]:
         return json.loads(response.read().decode("utf-8"))
 
 
+def fetch_comments(repo: str, token: str, number: int) -> list[dict]:
+    try:
+        return api_get(f"/repos/{repo}/issues/{number}/comments?per_page=100", token)
+    except urllib.error.HTTPError:
+        return []
+
+
 def fetch_issues(repo: str, token: str, state: str, limit: int) -> list[dict]:
     issues: list[dict] = []
     page = 1
@@ -62,27 +69,45 @@ def slugify(text: str, max_len: int = 60) -> str:
     return (cleaned[:max_len] or "issue").strip("-")
 
 
-def issue_page(issue: dict, repo: str) -> str:
+def issue_page(issue: dict, repo: str, comments: list[dict] | None = None) -> str:
     number = issue["number"]
     title = issue.get("title", "")
-    state = issue.get("state", "")
+    state = "已关闭" if issue.get("state") == "closed" else "开放"
     author = (issue.get("user") or {}).get("login", "unknown")
-    labels = ", ".join(label["name"] for label in issue.get("labels", [])) or "无"
+    labels = ", ".join(f"`{label['name']}`" for label in issue.get("labels", [])) or "无"
     created = issue.get("created_at", "")[:10]
     updated = issue.get("updated_at", "")[:10]
     body = issue.get("body") or "_（无正文）_"
     url = issue.get("html_url", f"https://github.com/{repo}/issues/{number}")
-    return (
-        f"# #{number} {title}\n\n"
-        f"- 状态：{state}\n"
-        f"- 作者：@{author}\n"
-        f"- 标签：{labels}\n"
-        f"- 创建：{created}\n"
-        f"- 更新：{updated}\n"
-        f"- 原文：[Issue #{number}]({url})\n\n"
-        "---\n\n"
-        f"{body}\n"
-    )
+
+    parts = [
+        f"# #{number} {title}",
+        "",
+        f"> 状态：**{state}** · 作者：@{author} · 更新：{updated}",
+        "",
+        "| 字段 | 内容 |",
+        "|---|---|",
+        f"| 标签 | {labels} |",
+        f"| 创建 | {created} |",
+        f"| 原文 | [Issue #{number}]({url}) |",
+        "",
+        "## 正文",
+        "",
+        body,
+        "",
+    ]
+    if comments:
+        parts += ["## 讨论", ""]
+        for comment in comments:
+            who = (comment.get("user") or {}).get("login", "unknown")
+            when = comment.get("created_at", "")[:10]
+            parts += [
+                f"### @{who} · {when}",
+                "",
+                comment.get("body") or "_（无内容）_",
+                "",
+            ]
+    return "\n".join(parts) + "\n"
 
 
 def index_page(issues: list[dict], repo: str) -> str:
@@ -99,6 +124,69 @@ def index_page(issues: list[dict], repo: str) -> str:
         lines.append(f"- [#{number} {title}](Issues/{number:05d}-{slugify(title)}.md)（{state}）")
     lines.append("")
     return "\n".join(lines)
+
+
+def home_page(issues: list[dict], repo: str) -> str:
+    open_count = sum(1 for x in issues if x.get("state") == "open")
+    closed_count = sum(1 for x in issues if x.get("state") == "closed")
+    owner, name = repo.split("/", 1)
+    parts = [
+        f"# {name} Wiki",
+        "",
+        "> 本页由 GitHub Actions 自动同步 Issues 生成。",
+        "",
+        "## 快速入口",
+        "",
+        f"- [仓库首页](https://github.com/{repo})",
+        f"- [README](https://github.com/{repo}#readme)",
+        f"- [Issues](https://github.com/{repo}/issues)",
+        f"- [Actions](https://github.com/{repo}/actions)",
+        "- [Issues 索引](Issues.md)",
+        "",
+        "## 项目概览",
+        "",
+        "Mpple-Code 是一套代码模型训练流水线，包含数据生成、压缩、tokenizer、",
+        "从零训练、LoRA/QLoRA 微调、长时训练和批量评测。项目代码采用 MIT 协议。",
+        "",
+        "## Issue 概览",
+        "",
+        "| 状态 | 数量 |",
+        "|---|---:|",
+        f"| 开放 | {open_count} |",
+        f"| 已关闭 | {closed_count} |",
+        f"| 合计 | {len(issues)} |",
+        "",
+        "## 最近 Issue",
+        "",
+    ]
+    if issues:
+        parts += [
+            "| 编号 | 标题 | 状态 | 标签 | 更新 |",
+            "|---:|---|---|---|---|",
+        ]
+        for issue in issues:
+            number = issue["number"]
+            title = str(issue.get("title", "")).replace("|", "\\|")
+            state = "已关闭" if issue.get("state") == "closed" else "开放"
+            labels = ", ".join(label["name"] for label in issue.get("labels", [])) or "—"
+            labels = labels.replace("|", "\\|")
+            updated = issue.get("updated_at", "")[:10]
+            link = f"[{title}](Issues/{number:05d}-{slugify(title)}.md)"
+            parts.append(f"| #{number} | {link} | {state} | {labels} | {updated} |")
+    else:
+        parts += ["_当前没有 Issue。_", ""]
+    parts += [
+        "",
+        "## 使用说明",
+        "",
+        "- 新建、编辑、关闭 Issue 或调整标签后，Wiki 会自动更新。",
+        "- 每条 Issue 会生成一个独立页面，包含正文和讨论。",
+        "- Wiki 内容仅供展示，原始讨论仍以 GitHub Issues 为准。",
+        "",
+        f"维护者：[@{owner}](https://github.com/{owner})",
+        "",
+    ]
+    return "\n".join(parts)
 
 
 def run_git(args: list[str], cwd: Path, token: str, check: bool = True) -> subprocess.CompletedProcess:
@@ -157,8 +245,10 @@ def main() -> None:
     for issue in issues:
         number = issue["number"]
         name = f"{number:05d}-{slugify(issue.get('title', ''))}.md"
-        (issues_dir / name).write_text(issue_page(issue, args.repo), encoding="utf-8")
+        comments = fetch_comments(args.repo, args.token, number)
+        (issues_dir / name).write_text(issue_page(issue, args.repo, comments), encoding="utf-8")
     (temp_repo / "Issues.md").write_text(index_page(issues, args.repo), encoding="utf-8")
+    (temp_repo / "Home.md").write_text(home_page(issues, args.repo), encoding="utf-8")
 
     if args.dry_run:
         print(f"预览已写入 {temp_repo}")
