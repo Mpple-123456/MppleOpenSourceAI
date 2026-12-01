@@ -6,6 +6,7 @@ Designed for GitHub Actions. Creates one Wiki page per issue plus an index page.
 from __future__ import annotations
 
 import argparse
+import base64
 import datetime as dt
 import json
 import os
@@ -103,7 +104,8 @@ def index_page(issues: list[dict], repo: str) -> str:
 def run_git(args: list[str], cwd: Path, token: str, check: bool = True) -> subprocess.CompletedProcess:
     cmd = ["git"]
     if token:
-        cmd += ["-c", f"http.extraheader=AUTHORIZATION: bearer {token}"]
+        basic = base64.b64encode(f"x-access-token:{token}".encode("utf-8")).decode("ascii")
+        cmd += ["-c", f"http.extraheader=AUTHORIZATION: basic {basic}"]
     cmd += args
     return subprocess.run(cmd, cwd=cwd, check=check, text=True, capture_output=True)
 
