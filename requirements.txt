@@ -1,0 +1,7 @@
+# 租用平台验证组合：pytorch 2.6.0 / Python 3.10 / CUDA 12.4
+torch>=2.4.0
+tokenizers>=0.15.0
+numpy>=1.24.0
+tqdm>=4.66.0
+huggingface_hub>=0.22.0
+zstandard>=0.22.0

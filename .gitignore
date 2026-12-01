@@ -1,0 +1,38 @@
+# Python
+__pycache__/
+*.py[cod]
+.pytest_cache/
+
+# Virtual environments
+.venv/
+env/
+venv/
+
+# Generated data and artifacts
+data/
+data/raw/synthetic/
+data/raw/compressed/
+data/raw/full_programs/
+data/raw/runoob/
+data/raw/web/
+data/processed/
+data/checkpoints/
+data/adapters/
+data/eval_results/
+data/logs/
+data/tokenizer/
+*.bin
+*.pt
+*.safetensors
+
+# Local packages and caches
+*.zip
+*.tar.gz
+*.log
+.DS_Store
+.workbuddy/
+
+# Editor / OS
+.vscode/
+.idea/
+Thumbs.db
